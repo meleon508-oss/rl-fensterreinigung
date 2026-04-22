@@ -1,0 +1,879 @@
+<!DOCTYPE html>
+<html lang="de" data-variant="c">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>RL Fensterreinigung · Roland Lami · München</title>
+<meta name="description" content="Roland Lami – professionelle Fensterreinigung in München seit über 10 Jahren. 5,0 Sterne · Privat & Gewerbe · bis 50 km Umgebung.">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Fraunces:ital,opsz,wght@0,9..144,300;0,9..144,400;0,9..144,500;0,9..144,600;1,9..144,400&family=JetBrains+Mono:wght@300;400;500&family=UnifrakturCook:wght@700&display=swap" rel="stylesheet">
+<style>
+/* ── VARIABLES ── */
+:root {
+  --bg: #efe7d6;
+  --bg-2: #e4dac4;
+  --ink: #141010;
+  --ink-dim: #685f52;
+  --ink-faint: #c4b99f;
+  --line: #c4b99f;
+  --accent: #8a1010;
+  --accent-deep: #6b0f0f;
+  --paper: #efe7d6;
+  --grain: 0.06;
+  --serif: "Fraunces", ui-serif, Georgia, serif;
+  --mono: "JetBrains Mono", ui-monospace, Menlo, monospace;
+  --black: "UnifrakturCook", "UnifrakturMaguntia", serif;
+  --gutter: clamp(20px, 3vw, 44px);
+  --maxw: 1440px;
+}
+
+/* ── RESET ── */
+*, *::before, *::after { box-sizing: border-box; }
+html, body { margin: 0; padding: 0; background: var(--bg); color: var(--ink); }
+a { color: inherit; text-decoration: none; }
+button { font: inherit; color: inherit; background: none; border: 0; cursor: pointer; }
+img { max-width: 100%; display: block; }
+
+/* ── BASE ── */
+body {
+  font-family: var(--serif);
+  font-optical-sizing: auto;
+  font-size: 17px;
+  line-height: 1.55;
+  -webkit-font-smoothing: antialiased;
+  text-rendering: optimizeLegibility;
+  overflow-x: hidden;
+}
+
+/* Grain texture */
+body::before {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 9999;
+  opacity: var(--grain);
+  mix-blend-mode: overlay;
+  background-image: url("data:image/svg+xml;utf8,<svg xmlns='http://www.w3.org/2000/svg' width='240' height='240'><filter id='n'><feTurbulence type='fractalNoise' baseFrequency='.9' numOctaves='2' stitchTiles='stitch'/><feColorMatrix values='0 0 0 0 0  0 0 0 0 0  0 0 0 0 0  0 0 0 .8 0'/></filter><rect width='100%' height='100%' filter='url(%23n)'/></svg>");
+}
+
+/* Vignette */
+body::after {
+  content: "";
+  position: fixed;
+  inset: 0;
+  pointer-events: none;
+  z-index: 9998;
+  background: radial-gradient(transparent 60%, rgba(30,20,10,0.25) 100%);
+}
+
+/* ── UTILITIES ── */
+.mono {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-dim);
+}
+.accent { color: var(--accent); }
+.rule { height: 1px; background: var(--ink-faint); border: 0; }
+.wrap { max-width: var(--maxw); margin: 0 auto; padding: 0 var(--gutter); }
+
+/* ── CURSOR ── */
+.cursor {
+  position: fixed;
+  width: 10px; height: 10px;
+  border-radius: 50%;
+  background: var(--accent);
+  pointer-events: none;
+  z-index: 10000;
+  transform: translate(-50%, -50%);
+  mix-blend-mode: multiply;
+  transition: width .2s, height .2s, opacity .2s;
+  opacity: 0;
+}
+@media (hover: hover) { .cursor { opacity: 1; } }
+.cursor.hover { width: 36px; height: 36px; background: var(--ink); }
+
+/* ── NAV ── */
+.nav {
+  position: fixed;
+  top: 0; left: 0; right: 0;
+  z-index: 100;
+  padding: 18px var(--gutter);
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  align-items: center;
+  gap: 24px;
+  background: linear-gradient(to bottom,
+    color-mix(in oklab, var(--bg) 92%, transparent),
+    color-mix(in oklab, var(--bg) 0%, transparent));
+  backdrop-filter: blur(6px);
+}
+.nav .left, .nav .right { display: flex; gap: 24px; align-items: center; }
+.nav .right { justify-content: flex-end; }
+.nav a.navlink {
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink);
+  opacity: 0.7;
+  transition: opacity .2s, color .2s;
+  position: relative;
+  padding: 6px 0;
+}
+.nav a.navlink:hover { opacity: 1; color: var(--accent); }
+.brand {
+  font-family: var(--serif);
+  font-weight: 400;
+  font-size: 20px;
+  letter-spacing: -0.02em;
+  color: var(--ink);
+  white-space: nowrap;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  text-decoration: none;
+}
+.brand .g { font-family: var(--black); font-weight: 400; font-size: 26px; line-height: 1; }
+.brand .dim { font-style: italic; color: var(--ink-dim); font-weight: 300; }
+.brand .dot { color: var(--accent); }
+.nav .status {
+  display: flex; align-items: center; gap: 8px;
+  font-family: var(--mono); font-size: 11px;
+  letter-spacing: 0.12em; text-transform: uppercase;
+  color: var(--ink-dim);
+}
+.pulse {
+  width: 7px; height: 7px;
+  border-radius: 50%;
+  background: var(--accent);
+  box-shadow: 0 0 0 0 color-mix(in oklab, var(--accent) 70%, transparent);
+  animation: pulse 2s ease infinite;
+  flex-shrink: 0;
+}
+@keyframes pulse {
+  0%   { box-shadow: 0 0 0 0 color-mix(in oklab, var(--accent) 70%, transparent); }
+  70%  { box-shadow: 0 0 0 10px transparent; }
+  100% { box-shadow: 0 0 0 0 transparent; }
+}
+.burger {
+  display: none;
+  width: 40px; height: 40px;
+  border: 1px solid var(--ink-faint);
+  border-radius: 50%;
+  align-items: center; justify-content: center;
+  position: relative;
+}
+.burger span {
+  position: absolute; left: 10px; right: 10px;
+  height: 1px; background: var(--ink);
+  transition: transform .3s, opacity .2s, top .3s;
+}
+.burger span:nth-child(1) { top: 14px; }
+.burger span:nth-child(2) { top: 19px; }
+.burger span:nth-child(3) { top: 24px; }
+.burger.open span:nth-child(1) { top: 19px; transform: rotate(45deg); }
+.burger.open span:nth-child(2) { opacity: 0; }
+.burger.open span:nth-child(3) { top: 19px; transform: rotate(-45deg); }
+
+/* Mobile menu */
+.mobile-menu {
+  position: fixed; inset: 0;
+  background: var(--bg);
+  z-index: 150;
+  display: none;
+  flex-direction: column;
+  padding: 80px var(--gutter) 40px;
+}
+.mobile-menu.on { display: flex; }
+.mobile-menu a {
+  padding: 20px 0;
+  border-bottom: 1px solid var(--ink-faint);
+  font-family: var(--serif);
+  font-size: 32px;
+  font-weight: 300;
+  letter-spacing: -0.02em;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+}
+.mobile-menu a:first-child { border-top: 1px solid var(--ink-faint); }
+.mobile-menu .foot {
+  margin-top: auto; padding-top: 30px;
+  font-family: var(--mono); font-size: 11px;
+  letter-spacing: 0.14em; text-transform: uppercase;
+  color: var(--ink-dim);
+  display: flex; flex-direction: column; gap: 10px;
+}
+.mobile-menu .foot a {
+  border: 0; padding: 0;
+  font-family: var(--mono); font-size: 11px;
+  letter-spacing: 0.14em; text-transform: uppercase;
+  color: var(--ink-dim); font-weight: 400;
+  font-size: 11px;
+}
+
+/* ── BTN ── */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 14px;
+  padding: 16px 26px;
+  border: 1px solid var(--ink);
+  border-radius: 999px;
+  font-family: var(--mono);
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  transition: background .25s, color .25s, border-color .25s;
+}
+.btn:hover { background: var(--ink); color: var(--bg); }
+.btn .arr { font-family: var(--serif); font-size: 17px; letter-spacing: 0; }
+.btn.filled { background: var(--accent); border-color: var(--accent); color: #fff; }
+.btn.filled:hover { background: var(--ink); border-color: var(--ink); color: var(--bg); }
+
+/* ── HERO ── */
+.hero {
+  min-height: 100vh;
+  padding: 120px var(--gutter) 40px;
+  display: grid;
+  grid-template-rows: auto 1fr auto;
+  gap: 40px;
+  max-width: var(--maxw);
+  margin: 0 auto;
+  position: relative;
+}
+.hero-meta {
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 24px;
+  padding-top: 40px;
+  border-bottom: 1px solid var(--ink-faint);
+  padding-bottom: 28px;
+}
+.hero-meta > div { display: flex; flex-direction: column; gap: 8px; }
+.hero-meta .val { font-family: var(--serif); font-size: 17px; color: var(--ink); line-height: 1.3; }
+.hero-title {
+  font-family: var(--serif);
+  font-weight: 300;
+  font-size: clamp(72px, 15vw, 240px);
+  line-height: 0.84;
+  letter-spacing: -0.045em;
+  margin: 0;
+  font-variation-settings: "opsz" 144;
+}
+.hero-title .line { display: block; }
+.hero-title .g { font-family: var(--black); font-weight: 400; font-size: 1.05em; letter-spacing: 0; display: inline-block; transform: translateY(0.02em); }
+.hero-title .slash { color: var(--accent); font-style: italic; font-weight: 300; }
+.hero-title .dim { font-style: italic; color: var(--ink-dim); font-weight: 300; }
+.hero-sub {
+  display: grid;
+  grid-template-columns: 1.1fr 1fr;
+  gap: 40px;
+  align-items: end;
+  margin-top: 40px;
+}
+.hero-lede {
+  font-size: 20px;
+  line-height: 1.4;
+  color: var(--ink);
+  max-width: 44ch;
+  font-weight: 300;
+  margin: 0;
+}
+.hero-lede em { font-style: italic; color: var(--ink-dim); }
+.hero-cta { display: flex; flex-direction: column; align-items: flex-end; gap: 10px; justify-self: end; }
+.hero-cta .note { font-family: var(--mono); font-size: 11px; letter-spacing: 0.14em; text-transform: uppercase; color: var(--ink-dim); }
+.hero-bot { display: flex; justify-content: space-between; align-items: end; }
+
+/* ── COLLAGE ── */
+.collage {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr 1.4fr 1fr;
+  border-top: 1px solid var(--ink-faint);
+  border-bottom: 1px solid var(--ink-faint);
+}
+.collage .cell {
+  aspect-ratio: 4/5;
+  border-right: 1px solid var(--ink-faint);
+  position: relative;
+  overflow: hidden;
+}
+.collage .cell:last-child { border-right: 0; }
+.collage .cell .img {
+  position: absolute; inset: 0;
+  background-size: cover;
+  background-position: center;
+  filter: grayscale(0.5) contrast(1.05);
+  transition: filter .5s, transform .8s;
+}
+.collage .cell:hover .img { filter: grayscale(0) contrast(1.1); transform: scale(1.04); }
+.collage .cell .lbl {
+  position: absolute; left: 14px; bottom: 12px;
+  font-family: var(--mono); font-size: 10px;
+  letter-spacing: 0.14em; text-transform: uppercase;
+  color: #fff;
+  background: rgba(0,0,0,0.5);
+  padding: 6px 10px;
+  backdrop-filter: blur(3px);
+}
+
+/* ── MARQUEE ── */
+.marquee {
+  border-top: 1px solid var(--ink-faint);
+  border-bottom: 1px solid var(--ink-faint);
+  overflow: hidden;
+  padding: 22px 0;
+  position: relative;
+}
+.marquee-track {
+  display: flex;
+  gap: 60px;
+  white-space: nowrap;
+  animation: slide 40s linear infinite;
+  font-family: var(--serif);
+  font-style: italic;
+  font-weight: 300;
+  font-size: 38px;
+  letter-spacing: -0.02em;
+}
+.marquee-track .grp { display: inline-flex; align-items: center; gap: 60px; }
+.marquee-track .sep { width: 7px; height: 7px; background: var(--accent); border-radius: 50%; display: inline-block; }
+@keyframes slide {
+  0%   { transform: translateX(0); }
+  100% { transform: translateX(-50%); }
+}
+
+/* ── SECTIONS ── */
+section { padding: 100px var(--gutter); max-width: var(--maxw); margin: 0 auto; }
+
+.sec-head {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: 40px;
+  align-items: start;
+  margin-bottom: 56px;
+  padding-bottom: 28px;
+  border-bottom: 1px solid var(--ink-faint);
+}
+.sec-num {
+  font-family: var(--mono); font-size: 11px;
+  letter-spacing: 0.18em; color: var(--ink-dim);
+  text-transform: uppercase;
+}
+.sec-num b {
+  display: block;
+  font-family: var(--serif); font-weight: 300; font-style: italic;
+  color: var(--ink); font-size: 38px;
+  letter-spacing: -0.02em; margin-top: 6px;
+}
+.sec-title {
+  font-family: var(--serif);
+  font-weight: 300;
+  font-size: clamp(34px, 5vw, 64px);
+  line-height: 0.95;
+  letter-spacing: -0.03em;
+  margin: 0;
+  max-width: 18ch;
+}
+.sec-title em { font-style: italic; color: var(--ink-dim); font-weight: 300; }
+
+/* ── PITCH ── */
+.pitch {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: 60px;
+  align-items: start;
+}
+.pitch .tag {
+  font-family: var(--mono); font-size: 11px;
+  letter-spacing: 0.18em; text-transform: uppercase;
+  color: var(--accent);
+}
+.pitch p {
+  font-family: var(--serif);
+  font-size: clamp(22px, 2.4vw, 34px);
+  font-weight: 300;
+  line-height: 1.3;
+  letter-spacing: -0.01em;
+  margin: 0;
+  max-width: 26ch;
+}
+.pitch p em { font-style: italic; color: var(--ink-dim); }
+
+/* ── FEAT ROWS ── */
+.feat-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 60px;
+  align-items: center;
+  padding: 80px 0;
+  border-top: 1px solid var(--ink-faint);
+}
+.feat-row:last-child { border-bottom: 1px solid var(--ink-faint); }
+.feat-row.swap .txt { order: 2; }
+.feat-img {
+  aspect-ratio: 4/3;
+  overflow: hidden;
+  border: 1px solid var(--ink-faint);
+}
+.feat-img img {
+  width: 100%; height: 100%;
+  object-fit: cover;
+  filter: grayscale(0.4) contrast(1.05);
+  transition: filter .5s, transform .8s;
+}
+.feat-img:hover img { filter: grayscale(0) contrast(1.1); transform: scale(1.04); }
+.feat-row h3 {
+  font-family: var(--serif);
+  font-weight: 300;
+  font-size: clamp(34px, 4vw, 56px);
+  line-height: 0.95;
+  letter-spacing: -0.03em;
+  margin: 0 0 20px;
+}
+.feat-row h3 em { font-style: italic; color: var(--ink-dim); }
+.feat-row p { color: var(--ink-dim); font-size: 17px; line-height: 1.55; max-width: 44ch; }
+.feat-row a.more {
+  font-family: var(--mono); font-size: 11px;
+  letter-spacing: 0.14em; text-transform: uppercase;
+  color: var(--ink);
+  border-bottom: 1px solid var(--ink-faint);
+  padding-bottom: 2px;
+  display: inline-flex; gap: 8px;
+  margin-top: 18px;
+  transition: color .2s, border-color .2s;
+}
+.feat-row a.more:hover { color: var(--accent); border-color: var(--accent); }
+
+/* ── BEWERTUNGEN ── */
+.bewertungen {
+  background: var(--bg-2);
+  padding: 100px var(--gutter);
+  border-top: 1px solid var(--ink-faint);
+  border-bottom: 1px solid var(--ink-faint);
+}
+.bew-inner { max-width: var(--maxw); margin: 0 auto; }
+.bew-head {
+  display: grid;
+  grid-template-columns: 1fr 2fr;
+  gap: 40px;
+  align-items: end;
+  margin-bottom: 64px;
+  padding-bottom: 28px;
+  border-bottom: 1px solid var(--ink-faint);
+}
+.bew-score {
+  font-family: var(--serif);
+  font-weight: 300;
+  font-size: clamp(80px, 12vw, 160px);
+  line-height: 0.85;
+  letter-spacing: -0.04em;
+  margin: 0;
+}
+.bew-score sup { font-size: 0.35em; color: var(--ink-dim); vertical-align: super; }
+.bew-grid {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: 1px;
+  background: var(--ink-faint);
+}
+.bew-card {
+  background: var(--bg-2);
+  padding: 36px 32px;
+  transition: background .2s;
+}
+.bew-card:hover { background: var(--bg); }
+.bew-stars { color: var(--accent); font-size: 13px; letter-spacing: 0.1em; margin-bottom: 18px; }
+.bew-text {
+  font-family: var(--serif);
+  font-style: italic;
+  font-weight: 300;
+  font-size: 19px;
+  line-height: 1.5;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+  margin-bottom: 24px;
+}
+.bew-author {
+  font-family: var(--mono); font-size: 10px;
+  letter-spacing: 0.14em; text-transform: uppercase;
+  color: var(--ink-dim);
+  display: flex; flex-direction: column; gap: 3px;
+}
+.bew-author strong { color: var(--ink); display: block; }
+
+/* ── CLOSER ── */
+.closer {
+  padding: 160px var(--gutter);
+  max-width: var(--maxw);
+  margin: 0 auto;
+  text-align: center;
+}
+.closer blockquote {
+  font-family: var(--serif);
+  font-weight: 300;
+  font-style: italic;
+  font-size: clamp(30px, 5vw, 64px);
+  line-height: 1.15;
+  letter-spacing: -0.02em;
+  margin: 0 auto;
+  max-width: 22ch;
+}
+.closer blockquote .g { font-family: var(--black); font-style: normal; color: var(--accent); }
+.closer cite {
+  display: block; margin-top: 32px;
+  font-family: var(--mono); font-size: 11px;
+  letter-spacing: 0.18em; text-transform: uppercase;
+  color: var(--ink-dim); font-style: normal;
+}
+
+/* ── CONTACT ── */
+.contact {
+  display: grid;
+  grid-template-columns: 1.6fr 1fr 1fr 1fr;
+  gap: 48px;
+  padding: 120px var(--gutter);
+  max-width: var(--maxw);
+  margin: 0 auto;
+  border-top: 1px solid var(--ink-faint);
+}
+.contact-title {
+  font-family: var(--serif);
+  font-weight: 300;
+  font-size: clamp(40px, 6.5vw, 100px);
+  line-height: 0.9;
+  letter-spacing: -0.03em;
+  margin: 0;
+}
+.contact-title em { font-style: italic; color: var(--ink-dim); }
+.contact-title .g { font-family: var(--black); font-weight: 400; color: var(--accent); }
+.contact-title a:hover { color: var(--accent); }
+.contact-col h4 {
+  font-family: var(--mono); font-size: 11px;
+  letter-spacing: 0.18em; text-transform: uppercase;
+  color: var(--ink-dim); margin: 0 0 14px; font-weight: 400;
+}
+.contact-col p { margin: 0 0 6px; }
+.contact-col a:hover { color: var(--accent); }
+
+/* ── BOTTOM ── */
+.bottom {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: 22px var(--gutter);
+  border-top: 1px solid var(--ink-faint);
+  font-family: var(--mono); font-size: 10px;
+  letter-spacing: 0.14em; text-transform: uppercase;
+  color: var(--ink-dim);
+  max-width: var(--maxw);
+  margin: 0 auto;
+  gap: 20px; flex-wrap: wrap;
+}
+.bottom .set { display: flex; gap: 24px; flex-wrap: wrap; }
+.bottom a:hover { color: var(--accent); }
+
+/* ── RESPONSIVE ── */
+@media (max-width: 1100px) {
+  .nav .left { gap: 16px; }
+  .nav .left a.navlink { font-size: 10px; }
+  .nav .right { gap: 16px; }
+}
+@media (max-width: 900px) {
+  :root { --gutter: 20px; }
+  .nav { grid-template-columns: 1fr auto 1fr; padding: 14px var(--gutter); }
+  .nav .left { display: none; }
+  .nav .right .navlink { display: none; }
+  .nav .right { justify-content: flex-end; }
+  .burger { display: inline-flex; }
+  .hero-meta { grid-template-columns: repeat(2, 1fr); }
+  .hero-sub { grid-template-columns: 1fr; gap: 28px; }
+  .hero-cta { align-items: flex-start; }
+  .collage { grid-template-columns: repeat(2, 1fr); }
+  .collage .cell { border-bottom: 1px solid var(--ink-faint); }
+  .marquee-track { font-size: 24px; gap: 40px; }
+  .pitch { grid-template-columns: 1fr; gap: 20px; }
+  .feat-row { grid-template-columns: 1fr; gap: 40px; }
+  .feat-row.swap .txt { order: 0; }
+  .bew-head { grid-template-columns: 1fr; gap: 20px; }
+  .bew-grid { grid-template-columns: 1fr; }
+  .sec-head { grid-template-columns: 1fr; gap: 16px; }
+  .contact { grid-template-columns: 1fr; gap: 40px; padding: 80px var(--gutter); }
+  .contact-title { font-size: clamp(40px, 10vw, 72px); }
+  section { padding: 70px var(--gutter); }
+  .bottom { flex-direction: column; gap: 12px; align-items: flex-start; }
+  .cursor { display: none !important; }
+}
+@media (max-width: 640px) {
+  :root { --gutter: 18px; }
+  body { font-size: 16px; }
+  .hero-title { font-size: clamp(60px, 18vw, 100px); }
+  .closer blockquote { font-size: clamp(24px, 7vw, 38px); }
+  .collage { grid-template-columns: 1fr; }
+  .marquee-track { font-size: 20px; gap: 30px; }
+  .marquee { padding: 18px 0; }
+}
+</style>
+</head>
+<body>
+
+<!-- Custom cursor -->
+<div class="cursor" id="cursor"></div>
+
+<!-- NAV -->
+<nav class="nav">
+  <div class="left">
+    <a class="navlink" href="#leistungen">Leistungen</a>
+    <a class="navlink" href="#ueber">Über mich</a>
+    <a class="navlink" href="#stimmen">Stimmen</a>
+    <a class="navlink" href="#kontakt">Kontakt</a>
+  </div>
+  <a href="#top" class="brand" aria-label="RL Fensterreinigung">
+    <span class="g">R</span>L<span class="dot">·</span><span class="dim">München</span>
+  </a>
+  <div class="right">
+    <a class="navlink" href="#kontakt" style="opacity:1">
+      <span class="status"><span class="pulse"></span>Termin anfragen</span>
+    </a>
+    <button class="burger" id="burger" aria-label="Menü"><span></span><span></span><span></span></button>
+  </div>
+</nav>
+
+<!-- Mobile menu -->
+<div class="mobile-menu" id="mobileMenu">
+  <a href="#leistungen" onclick="closeMob()">Leistungen <span class="mono">01</span></a>
+  <a href="#ueber" onclick="closeMob()">Über mich <span class="mono">02</span></a>
+  <a href="#stimmen" onclick="closeMob()">Stimmen <span class="mono">03</span></a>
+  <a href="#kontakt" onclick="closeMob()">Kontakt <span class="mono">04</span></a>
+  <div class="foot">
+    <a href="tel:015758902311">01575 890 2311</a>
+    <a href="#">Impressum</a>
+    <a href="#">Datenschutz</a>
+  </div>
+</div>
+
+<!-- HERO -->
+<header class="hero" id="top">
+  <div class="hero-meta">
+    <div><span class="mono">Ort</span><span class="val">München · Trudering</span></div>
+    <div><span class="mono">Inhaber</span><span class="val">Roland Lami · seit 2013<br><span style="color:var(--ink-dim);font-size:13px;">Über 10 Jahre Erfahrung</span></span></div>
+    <div><span class="mono">Bewertung</span><span class="val" id="todayVal">5,0 / 5 · Google ★★★★★</span></div>
+    <div><span class="mono">Anfragen</span><span class="val">Gleicher Werktag</span></div>
+  </div>
+
+  <div>
+    <h1 class="hero-title">
+      <span class="line">Fenster<span class="slash">—</span></span>
+      <span class="line" style="padding-left:.15em;">reini<span class="dim">gung.</span></span>
+    </h1>
+
+    <div class="hero-sub">
+      <p class="hero-lede">
+        Professionelle Fensterreinigung in München — <em>persönlich, pünktlich</em> und streifenfrei. Privathaushalte, Gewerbe und Solaranlagen. Einer, der kommt — und das Ergebnis verantwortet.
+      </p>
+      <div class="hero-cta">
+        <a href="#kontakt" class="btn filled">Termin anfragen <span class="arr">→</span></a>
+        <span class="note">München · bis 50 km Umgebung</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="hero-bot">
+    <span class="mono">↓ scrollen</span>
+    <span class="mono">№ 01 · RL Fensterreinigung</span>
+  </div>
+</header>
+
+<!-- COLLAGE -->
+<div class="collage" id="leistungen" style="padding:0; max-width:none;">
+  <div class="cell">
+    <div class="img" style="background-image:url('https://lh3.googleusercontent.com/p/AF1QipPCK35fSfJ_PaR-7yyLd26onpMQaDKCuqkBE7SS=w900-h1200-n-k-no-nu')"></div>
+    <div class="lbl">Privathaushalt · Innen & Außen</div>
+  </div>
+  <div class="cell">
+    <div class="img" style="background-image:url('https://lh3.googleusercontent.com/p/AF1QipPD1db1Nx2v_wgA8KOxcBtLfBm7Tn8gRPxgNy8F=w900-h1400-n-k-no-nu'); background-position: center top;"></div>
+    <div class="lbl">Balkon · München</div>
+  </div>
+  <div class="cell">
+    <div class="img" style="background-image:url('https://lh3.googleusercontent.com/p/AF1QipPOVbyrRvS6aURh4nN32Axu7TuuVFkGUKDHSY1A=w1200-h900-n-k-no-nu')"></div>
+    <div class="lbl">Glasreinigung · Gewerbe</div>
+  </div>
+  <div class="cell">
+    <div class="img" style="background-image:url('https://lh3.googleusercontent.com/p/AF1QipPaJQ8t13WX7vp542qzMCqfLFDN0PGtKyPM2P46=w1200-h900-n-k-no-nu')"></div>
+    <div class="lbl">Solar & Photovoltaik</div>
+  </div>
+</div>
+
+<!-- MARQUEE -->
+<div class="marquee" aria-hidden="true">
+  <div class="marquee-track">
+    <span class="grp">Privathaushalte <span class="sep"></span> Gewerbe & Büros <span class="sep"></span> Wintergärten <span class="sep"></span> Dachfenster <span class="sep"></span> Solaranlagen <span class="sep"></span> München & Umgebung <span class="sep"></span> seit 2013 <span class="sep"></span> </span>
+    <span class="grp">Privathaushalte <span class="sep"></span> Gewerbe & Büros <span class="sep"></span> Wintergärten <span class="sep"></span> Dachfenster <span class="sep"></span> Solaranlagen <span class="sep"></span> München & Umgebung <span class="sep"></span> seit 2013 <span class="sep"></span> </span>
+  </div>
+</div>
+
+<!-- PITCH -->
+<section>
+  <div class="pitch">
+    <span class="tag">— Über die Arbeit</span>
+    <p>
+      Saubere Fenster sind kein Zufall. Es ist <em>Handwerk</em>, das ich persönlich ausführe — mit dem richtigen Werkzeug und der Zeit, die es braucht. Deshalb nehm ich mir für jeden Auftrag die Ruhe, die er verdient.
+    </p>
+  </div>
+</section>
+
+<!-- FEAT ROWS -->
+<section>
+  <div class="feat-row" id="ueber">
+    <div class="txt">
+      <span class="mono accent">— Inhaber</span>
+      <h3>Roland Lami<br><em>seit 2013 am Abzieher.</em></h3>
+      <p>Kein Franchise, kein Subunternehmer. Wer bei mir bucht, bekommt mich. Ich reinige Fenster in München und Umgebung seit über zehn Jahren — mit dem Anspruch, das Ergebnis so zu hinterlassen, wie ich es selbst zu Hause erwarten würde.</p>
+      <a href="#kontakt" class="more">Termin anfragen <span>→</span></a>
+    </div>
+    <div class="feat-img">
+      <img src="https://lh3.googleusercontent.com/p/AF1QipPoTWYnM6Qgepd4WDPlefkErjwnXeWpJpjhFpwR=w900-h1100-n-k-no-nu" alt="Roland Lami – Inhaber RL Fensterreinigung München" loading="lazy" />
+    </div>
+  </div>
+
+  <div class="feat-row swap">
+    <div class="txt">
+      <span class="mono accent">— Standort</span>
+      <h3>Lachenmeyrstraße 7<br><em>mitten in Trudering.</em></h3>
+      <p>Kein anonymes Callcenter, kein Versprechen ins Leere. Roland Lami ist in München verwurzelt — und deckt das gesamte Stadtgebiet sowie einen Umkreis von bis zu 50 km ab. Anfahrt ist kostenlos.</p>
+      <a href="#kontakt" class="more">Anfahrt & Kontakt <span>→</span></a>
+    </div>
+    <div class="feat-img">
+      <img src="https://lh3.googleusercontent.com/p/AF1QipP1EesnqVzgsvP-iL7nZiw9w4MI6BV9jAZgfUuv=w900-h1400-n-k-no-nu" alt="Fensterreinigung München Balkon" loading="lazy" />
+    </div>
+  </div>
+
+  <div class="feat-row">
+    <div class="txt">
+      <span class="mono accent">— Spezialität</span>
+      <h3>Solaranlagen,<br><em>die wieder glänzen.</em></h3>
+      <p>Verschmutzte Photovoltaikmodule verlieren bis zu 30% Leistung. Ich reinige Solar- und PV-Anlagen professionell und schonend — damit Ihre Anlage wieder das leistet, wofür sie gebaut wurde.</p>
+      <a href="#kontakt" class="more">Anfrage stellen <span>→</span></a>
+    </div>
+    <div class="feat-img">
+      <img src="https://lh3.googleusercontent.com/p/AF1QipPaJQ8t13WX7vp542qzMCqfLFDN0PGtKyPM2P46=w1200-h900-n-k-no-nu" alt="Solaranlage Reinigung München" loading="lazy" />
+    </div>
+  </div>
+</section>
+
+<!-- BEWERTUNGEN -->
+<div class="bewertungen" id="stimmen">
+  <div class="bew-inner">
+    <div class="bew-head">
+      <div>
+        <span class="mono" style="margin-bottom:16px; display:block;">— Google Bewertungen</span>
+        <p class="bew-score">5,0<sup>/5</sup></p>
+      </div>
+      <div style="display:flex; flex-direction:column; justify-content:flex-end; gap:12px;">
+        <p style="font-size:20px; font-weight:300; max-width:36ch; line-height:1.4; margin:0;">Kundenzufriedenheit ist nicht das Ziel — es ist das Ergebnis guter Arbeit.</p>
+        <span class="mono">★★★★★ · Alle Rezensionen auf Google</span>
+      </div>
+    </div>
+    <div class="bew-grid">
+      <div class="bew-card">
+        <div class="bew-stars">★★★★★</div>
+        <p class="bew-text">„Herr Lami ist sehr zuverlässig und hat unsere Fenster und die Terrassenüberdachung sehr sorgfältig und ordentlich geputzt. Wir sind sehr zufrieden und können ihn nur weiterempfehlen."</p>
+        <div class="bew-author"><strong>Andreas und Regina Reif</strong>vor 6 Monaten · Google</div>
+      </div>
+      <div class="bew-card">
+        <div class="bew-stars">★★★★★</div>
+        <p class="bew-text">„Im wahrsten Sinne des Wortes ‚saubere Arbeit'. Wir sind sehr zufrieden mit der Leistung und der Preis ist angemessen. Wir werden Herrn Lami auf jeden Fall wieder beauftragen."</p>
+        <div class="bew-author"><strong>JoJo Jasi</strong>vor einem Jahr · Google</div>
+      </div>
+      <div class="bew-card">
+        <div class="bew-stars">★★★★★</div>
+        <p class="bew-text">„Der Roland hat super Arbeit geliefert. Dabei ist der Preis angemessen. Ich bin mit seiner Arbeit sehr zufrieden und werde ihn selbstverständlich weiterempfehlen."</p>
+        <div class="bew-author"><strong>Gert van Koten</strong>vor 3 Jahren · Google</div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<!-- CLOSER -->
+<div class="closer">
+  <blockquote>
+    „Streifenfrei —<br>das ist kein <span class="g">Versprechen</span>,<br>das ist das Ergebnis."
+  </blockquote>
+  <cite>— Roland Lami, RL Fensterreinigung München</cite>
+</div>
+
+<!-- CONTACT / FOOTER -->
+<div class="contact" id="kontakt">
+  <h2 class="contact-title">
+    Lust auf<br>
+    <em>saubere</em><br>
+    <a href="tel:015758902311">Fenster? <span class="accent">→</span></a>
+  </h2>
+  <div class="contact-col">
+    <h4>Adresse</h4>
+    <p>Lachenmeyrstraße 7</p>
+    <p>81827 München</p>
+    <p style="color:var(--ink-dim); margin-top:10px;">Ortsteil Trudering</p>
+  </div>
+  <div class="contact-col">
+    <h4>Erreichbar</h4>
+    <p><a href="tel:015758902311">01575 890 2311</a></p>
+    <p style="color:var(--ink-dim); margin-top:10px;">Mo – Fr · 08 – 18 Uhr</p>
+    <p style="color:var(--ink-dim);">Sa · 09 – 14 Uhr</p>
+  </div>
+  <div class="contact-col">
+    <h4>Einzugsgebiet</h4>
+    <p>München & Umgebung</p>
+    <p style="color:var(--ink-dim); margin-top:10px;">Bis 50 km Umkreis</p>
+    <p style="color:var(--ink-dim);">Keine Anfahrtskosten</p>
+  </div>
+</div>
+
+<div class="bottom">
+  <span>© 2013–2026 RL Fensterreinigung · Roland Lami · München</span>
+  <div class="set">
+    <a href="#">Impressum</a>
+    <a href="#">Datenschutz</a>
+    <a href="#top">↑ Nach oben</a>
+  </div>
+</div>
+
+<script>
+// Custom cursor
+const cur = document.getElementById('cursor');
+document.addEventListener('mousemove', e => {
+  cur.style.left = e.clientX + 'px';
+  cur.style.top  = e.clientY + 'px';
+});
+document.querySelectorAll('a,button').forEach(el => {
+  el.addEventListener('mouseenter', () => cur.classList.add('hover'));
+  el.addEventListener('mouseleave', () => cur.classList.remove('hover'));
+});
+
+// Burger
+const burger = document.getElementById('burger');
+const mob    = document.getElementById('mobileMenu');
+burger.addEventListener('click', () => {
+  burger.classList.toggle('open');
+  mob.classList.toggle('on');
+});
+function closeMob() {
+  burger.classList.remove('open');
+  mob.classList.remove('on');
+}
+
+// Live status
+const now = new Date();
+const day = now.getDay(); // 0=Sun,1=Mon,...6=Sat
+const h   = now.getHours();
+const open = (day >= 1 && day <= 5 && h >= 8 && h < 18) ||
+             (day === 6 && h >= 9 && h < 14);
+const el = document.getElementById('todayVal');
+if (el) el.textContent = open ? 'Geöffnet · jetzt anrufen' : 'Geschlossen · ruft zurück';
+</script>
+</body>
+</html>
